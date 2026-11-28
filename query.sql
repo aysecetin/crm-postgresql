@@ -17,8 +17,8 @@ END;
 $$;
 
 -- we call the procedure with call 
-CALL ekle_musteri('Arda', 'Çalık', 'calik@gmail.com','05045678918', 'Kepez/Antalya')
-CALL ekle_musteri('Orçun', 'Balcı', 'horcun@gmail.com','05078946109', 'Kaş/Antalya')
+CALL ekle_musteri('Arda', 'Çalık', 'calik@gmail.com','05045678918', 'Kepez/Antalya');
+CALL ekle_musteri('Orçun', 'Balcı', 'horcun@gmail.com','05078946109', 'Kaş/Antalya');
 
 -----------------------------------------------------------------------------------------
 
@@ -80,14 +80,9 @@ BEGIN
     ELSIF mevcut_stok < p_miktar THEN
         RAISE EXCEPTION 'Yeterli stok yok!';
     ELSE
-        -- Add sale details
+        -- Add sale details (the satis_detayi_ekle_guncelle trigger lowers the stock)
         INSERT INTO satisdetaylari (satisid, urunid, miktar, toplamtutar)
         VALUES (p_satisid, p_urunid, p_miktar, p_toplamtutar);
-        
-        -- Update stock quantity
-        UPDATE urunler
-        SET stok_miktari = mevcut_stok - p_miktar
-        WHERE urunid = p_urunid;
     END IF;
 END;
 $$;
@@ -187,7 +182,7 @@ BEGIN
     WHERE em.EtkinlikID = etkinlik_id;
 END;
 $$;
-select * from etkinlige_katilan_musteriler(5)
+select * from etkinlige_katilan_musteriler(5);
 -----------------------------------------------------------------------------------------
 
 -- TABLE VALUED FUNCTION
@@ -211,9 +206,9 @@ BEGIN
     FROM 
         Musteriler m
     JOIN 
-        EtkinlikMusteri em ON m.MusteriID = em.MusteriID
+        KampanyaEtkilesimleri ke ON m.MusteriID = ke.MusteriID
     JOIN 
-        Kampanyalar k ON em.EtkinlikID = k.KampanyaID
+        Kampanyalar k ON ke.KampanyaID = k.KampanyaID
     WHERE 
         k.KampanyaID = kampanya_id;
 END;
@@ -235,10 +230,20 @@ CREATE OR REPLACE FUNCTION stok_guncelle()
 RETURNS TRIGGER AS $$
 BEGIN
     -- Reduce stock quantity when sales details are added
-    UPDATE Urunler
-    SET stok_miktari = stok_miktari - NEW.Miktar
-    WHERE UrunID = NEW.UrunID;
-    
+    IF TG_OP = 'INSERT' THEN
+        UPDATE Urunler
+        SET stok_miktari = stok_miktari - NEW.Miktar
+        WHERE UrunID = NEW.UrunID;
+    -- On update, put the old quantity back and take the new one
+    ELSIF TG_OP = 'UPDATE' THEN
+        UPDATE Urunler
+        SET stok_miktari = stok_miktari + OLD.Miktar
+        WHERE UrunID = OLD.UrunID;
+        UPDATE Urunler
+        SET stok_miktari = stok_miktari - NEW.Miktar
+        WHERE UrunID = NEW.UrunID;
+    END IF;
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -394,7 +399,7 @@ VALUES
 (5,5, '2024-05-05', 'SMS', 'olumsuz'),
 (4,6, '2024-05-06', 'Telefon', 'olumsuz');
 
-INSERT INTO kampanyaetkilesimleri (kampanyaid, musteriid, etkilesimtarihi, etkilesimturu, etkilesimsonucu). -- Beklemede olan etkileşimler
+INSERT INTO kampanyaetkilesimleri (kampanyaid, musteriid, etkilesimtarihi, etkilesimturu, etkilesimsonucu) -- Beklemede olan etkileşimler
 VALUES
 (6,7, '2024-05-07', 'E-posta', 'beklemede'),
 (8,8,'2024-05-08', 'SMS', 'beklemede'),
